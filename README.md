@@ -151,4 +151,4 @@ println!("Total runs: {}, Tools: {:?}", detail.total_runs, detail.tools);
 
 AGPL-3.0. See [LICENSE](../../../packages/sagewai/LICENSE).
 
-Built by [Ali Arda Diri](https://sagewai.ai).
+Built by [Ali Arda Diri](https://sagecurator.com)(https://sagewai.ai).
