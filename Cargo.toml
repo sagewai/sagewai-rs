@@ -4,8 +4,8 @@ version = "0.1.0"
 edition = "2024"
 description = "Official Rust client for the Sagewai agent infrastructure platform"
 license = "AGPL-3.0"
-# Repository will be at github.com/sagecurator/sagewai-rs (coming soon)
-repository = "https://github.com/sagecurator/atelier"
+# Repository will be at github.com/sagewai/sagewai-rs (coming soon)
+repository = "https://github.com/sagewai/sagewai"
 homepage = "https://sagewai.ai"
 keywords = ["sagewai", "ai", "agents", "llm"]
 categories = ["api-bindings"]
