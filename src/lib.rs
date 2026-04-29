@@ -59,6 +59,86 @@ pub struct Usage {
     pub total_tokens: u32,
 }
 
+// ── Workflow runs (Sagewai 1.0 architecture) ────────────────
+
+/// Per-run execution mode (Mode 0/1/2/3/3b).
+/// See docs/architecture/execution-modes.md.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ExecutionMode {
+    /// Mode 0 — inline on worker, no sandbox.
+    Bare,
+    /// Mode 1 — sandbox, no identity.
+    Sandboxed,
+    /// Mode 2 — sandbox + Sealed identity.
+    Identity,
+    /// Mode 3 — + CLI agent + artifact destination.
+    Full,
+    /// Mode 3b — + JIT credential callback.
+    FullJit,
+}
+
+/// Where Mode 3+ CLI outputs are uploaded.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ArtifactDestination {
+    /// "github", "s3", "local", or "none".
+    #[serde(rename = "type")]
+    pub type_: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub extra: Option<serde_json::Value>,
+}
+
+/// Body of POST /api/v1/workflows/{name}/runs.
+#[derive(Debug, Clone, Serialize)]
+pub struct EnqueueRequest {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub input_data: Option<serde_json::Value>,
+    pub execution_mode: ExecutionMode,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub security_profile_ref: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub security_overrides: Option<std::collections::HashMap<String, String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub artifact_destination: Option<ArtifactDestination>,
+}
+
+/// Response from a successful enqueue.
+#[derive(Debug, Clone, Deserialize)]
+pub struct EnqueueResponse {
+    pub run_id: String,
+    pub status: String,
+}
+
+/// Run-status payload. effective_env_keys / effective_secret_keys are
+/// NAMES only — plaintext values never cross the control plane.
+#[derive(Debug, Clone, Deserialize)]
+pub struct WorkflowRun {
+    pub workflow_name: String,
+    pub run_id: String,
+    pub status: String,
+    #[serde(default)]
+    pub input_data: Option<serde_json::Value>,
+    #[serde(default)]
+    pub output_data: Option<serde_json::Value>,
+    #[serde(default)]
+    pub started_at: Option<f64>,
+    #[serde(default)]
+    pub completed_at: Option<f64>,
+    #[serde(default)]
+    pub project_id: Option<String>,
+    pub execution_mode: ExecutionMode,
+    #[serde(default)]
+    pub security_profile_ref: Option<String>,
+    #[serde(default)]
+    pub effective_env_keys: Vec<String>,
+    #[serde(default)]
+    pub effective_secret_keys: Vec<String>,
+    #[serde(default)]
+    pub artifact_destination: Option<ArtifactDestination>,
+}
+
 /// Summary of a registered agent.
 #[derive(Debug, Clone, Deserialize)]
 pub struct AgentSummary {
@@ -337,5 +417,41 @@ impl SagewaiClient {
         }
 
         Ok(resp.json().await?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn execution_mode_round_trip() {
+        for mode in [
+            ExecutionMode::Bare, ExecutionMode::Sandboxed,
+            ExecutionMode::Identity, ExecutionMode::Full, ExecutionMode::FullJit,
+        ] {
+            let s = serde_json::to_string(&mode).unwrap();
+            let back: ExecutionMode = serde_json::from_str(&s).unwrap();
+            assert_eq!(mode, back);
+        }
+    }
+
+    #[test]
+    fn enqueue_request_serializes_snake_case() {
+        let req = EnqueueRequest {
+            input_data: Some(serde_json::json!({"brief": "..."})),
+            execution_mode: ExecutionMode::Full,
+            security_profile_ref: Some("acme".to_string()),
+            security_overrides: None,
+            artifact_destination: Some(ArtifactDestination {
+                type_: "github".to_string(),
+                target: Some("acme/repo".to_string()),
+                extra: None,
+            }),
+        };
+        let s = serde_json::to_string(&req).unwrap();
+        assert!(s.contains(r#""execution_mode":"full""#));
+        assert!(s.contains(r#""security_profile_ref":"acme""#));
+        assert!(s.contains(r#""type":"github""#));
     }
 }
