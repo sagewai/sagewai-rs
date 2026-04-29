@@ -365,6 +365,27 @@ impl SagewaiClient {
         Ok(())
     }
 
+    // ── Workflow runs ───────────────────────────────────────
+
+    /// Submit a new run for a registered workflow. Maps to
+    /// docs/architecture/execution-modes.md and DurableWorkflow.enqueue.
+    pub async fn enqueue_run(
+        &self,
+        workflow_name: &str,
+        req: &EnqueueRequest,
+    ) -> Result<EnqueueResponse, Error> {
+        let path = format!("/api/v1/workflows/{}/runs", urlencoding::encode(workflow_name));
+        self.post(&path, req).await
+    }
+
+    /// Get the current state of a workflow run. Effective env/secret keys
+    /// are NAMES only — plaintext never crosses the control plane
+    /// (see docs/architecture/security-tiers.md).
+    pub async fn get_workflow_run(&self, run_id: &str) -> Result<WorkflowRun, Error> {
+        let path = format!("/workflows/runs/{}", urlencoding::encode(run_id));
+        self.get(&path).await
+    }
+
     // ── Health ──────────────────────────────────────────────
 
     /// Check if the Sagewai server is healthy.
